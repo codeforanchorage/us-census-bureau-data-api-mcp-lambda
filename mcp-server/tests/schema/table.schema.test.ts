@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { predicatesSchema } from '../../src/schema/table.schema'
+import { z } from 'zod'
+import { geoFields, predicatesSchema } from '../../src/schema/table.schema'
 
 describe('predicatesSchema', () => {
   it('accepts ordinary predicate keys', () => {
@@ -27,5 +28,58 @@ describe('predicatesSchema', () => {
       const result = predicatesSchema.safeParse({ [key]: 'v' })
       expect(result.success).toBe(false)
     }
+  })
+})
+
+describe('geoFields for / in', () => {
+  const schema = z.object(geoFields)
+  const ok = (v: Record<string, string>) => schema.safeParse(v).success
+
+  it.each([
+    'us:*',
+    'state:01,02,06',
+    'county:*',
+    'place:03000',
+    'county subdivision:03050',
+    'zip code tabulation area:99501',
+    'metropolitan statistical area/micropolitan statistical area:11260',
+    'school district (unified):00001',
+    'state legislative district (upper chamber):00A',
+    'american indian area/alaska native area/hawaiian home land:*',
+  ])('accepts for="%s"', (value) => {
+    expect(ok({ for: value })).toBe(true)
+  })
+
+  it.each([
+    'state:02',
+    'state:02+county:020',
+    'state:02 county:020',
+    'state:02+county:020+county subdivision:03050',
+    'state:02+state legislative district (upper chamber):00A',
+  ])('accepts in="%s"', (value) => {
+    expect(ok({ in: value })).toBe(true)
+  })
+
+  it.each([
+    'county%20subdivision:03050',
+    'state',
+    'state:',
+    ':02',
+    'state:02&key=x',
+    'state:02#frag',
+    'state:02?x=1',
+    'state:02;drop',
+    'state:' + '1'.repeat(400),
+  ])('rejects for="%s"', (value) => {
+    expect(ok({ for: value })).toBe(false)
+  })
+
+  it.each([
+    'state:02%20county:020',
+    'state:02+',
+    'state:02&for=us:*',
+    'state:02+county',
+  ])('rejects in="%s"', (value) => {
+    expect(ok({ in: value })).toBe(false)
   })
 })

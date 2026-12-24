@@ -682,6 +682,87 @@ async function modernChecks() {
   );
 }
 
+// Regressions fixed in 0.7.3. Each one was reproduced against prod first.
+async function regressionChecks() {
+  console.log("\n== 0.7.3 regressions ==");
+
+  const nullBody = await post(null);
+  check(
+    "a JSON null body is rejected with -32600, not a 5xx",
+    nullBody.status === 200 && nullBody.json?.error?.code === -32600,
+    `${nullBody.status} ${JSON.stringify(nullBody.json?.error)}`,
+  );
+
+  const sub = await callTool(60, "resolve-geography-fips", {
+    geography_name: "Anchorage",
+    summary_level: "County Subdivision",
+  });
+  const subRecords = sub?.structuredContent?.records ?? [];
+  const subRecord = subRecords.find((r) =>
+    r.for?.startsWith("county subdivision:"),
+  );
+  check(
+    "resolve returns a county subdivision with no %20 in for/in",
+    !!subRecord && !JSON.stringify(subRecords).includes("%20"),
+    JSON.stringify(subRecords[0] ?? null),
+  );
+  const subFetch = subRecord
+    ? await callTool(61, "fetch-aggregate-data", {
+        dataset: "acs/acs5",
+        year: 2024,
+        get: { variables: ["NAME", "B01003_001E"] },
+        for: subRecord.for,
+        in: subRecord.in,
+      })
+    : null;
+  check(
+    "fetch accepts the resolved county subdivision for/in unchanged",
+    !!subFetch && subFetch.isError !== true,
+    textOf(subFetch).slice(0, 160),
+  );
+
+  const controlled = await callTool(62, "fetch-aggregate-data", {
+    dataset: "acs/acs5",
+    year: 2024,
+    get: { variables: ["NAME", "B01003_001E"] },
+    for: "county:020",
+    in: "state:02",
+  });
+  const controlledCodes = (controlled?.structuredContent?.caveats ?? []).map(
+    (c) => c.code,
+  );
+  check(
+    "a controlled population total raises no SUPPRESSED_VALUES caveat",
+    controlled?.isError !== true &&
+      !controlledCodes.includes("SUPPRESSED_VALUES"),
+    controlledCodes.join(","),
+  );
+
+  const msa = await callTool(63, "fetch-aggregate-data", {
+    dataset: "acs/acs5",
+    year: 2024,
+    get: { variables: ["NAME", "B01003_001E"] },
+    for: "metropolitan statistical area/micropolitan statistical area:11260",
+  });
+  check(
+    "for= accepts a level name containing a slash (metro area)",
+    !!msa && msa.isError !== true,
+    textOf(msa).slice(0, 160),
+  );
+
+  const dec = await callTool(64, "get-indicator", {
+    indicator: "decennial_population",
+    for: "county:020",
+    in: "state:02",
+  });
+  const decCodes = (dec?.structuredContent?.caveats ?? []).map((c) => c.code);
+  check(
+    "the 2020 decennial count is not flagged STALE_VINTAGE",
+    dec?.isError !== true && !decCodes.includes("STALE_VINTAGE"),
+    decCodes.join(","),
+  );
+}
+
 async function main() {
   console.log(`Census MCP smoke test against ${BASE_URL}`);
   await transportChecks();
@@ -690,6 +771,7 @@ async function main() {
   await toolsListChecks();
   await promptsChecks();
   await structuredChecks();
+  await regressionChecks();
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures > 0 ? 1 : 0);
 }

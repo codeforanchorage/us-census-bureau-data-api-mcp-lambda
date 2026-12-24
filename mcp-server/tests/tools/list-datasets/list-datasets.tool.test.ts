@@ -186,6 +186,49 @@ describe('ListDatasetsTool', () => {
       expect(parsedContent[0].dataset).toBe('dec/sf1')
     })
 
+    it('accepts the catalog shape the Census published in late 2026', async () => {
+      // conformsTo is an object, accessLevel is gone (rights replaces it),
+      // spatial and temporal are arrays. None of them is read by the tool,
+      // so none of them may fail validation.
+      const mockApiResponse = {
+        '@context':
+          'https://project-open-data.cio.gov/v1.1/schema/catalog.jsonld',
+        '@id': 'https://api.census.gov/data.json',
+        '@type': 'dcat:Catalog',
+        homepage: 'https://api.census.gov',
+        conformsTo: {
+          '@id': 'https://project-open-data.cio.gov/v1.1/schema',
+          '@type': 'Standard',
+        },
+        describedBy:
+          'https://project-open-data.cio.gov/v1.1/schema/catalog.json',
+        dataset: [
+          {
+            c_vintage: 2024,
+            c_dataset: ['acs', 'acs5'],
+            c_isAggregate: true,
+            c_isAvailable: true,
+            '@type': 'Dataset',
+            title: 'ACS 5-Year Detailed Tables',
+            rights: 'public',
+            spatial: ['United States'],
+            temporal: ['2020/2024'],
+          },
+        ],
+      }
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(mockApiResponse),
+      })
+
+      const result = await tool.toolHandler({}, 'test-api-key')
+      expect(result.isError).not.toBe(true)
+      const parsedContent = JSON.parse(result.content[0].text)
+      expect(parsedContent[0].dataset).toBe('acs/acs5')
+      expect(parsedContent[0].years).toEqual([2024])
+    })
+
     it('should include optional fields when present', async () => {
       const mockApiResponse = {
         ...sampleDatasetMetadata,

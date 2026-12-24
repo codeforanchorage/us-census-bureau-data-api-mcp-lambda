@@ -529,6 +529,16 @@ async function routeRequest(event: LambdaEvent): Promise<LambdaResponse> {
   } catch {
     return errorResponse(null, -32700, 'Parse error: invalid JSON')
   }
+  // Valid JSON that is not an object (null, a number, a string, a batch
+  // array) is not a request this server handles. Reject it here: everything
+  // below reads properties off `parsed`, and null would throw.
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return errorResponse(
+      null,
+      -32600,
+      'Invalid Request: the body must be a single JSON-RPC request object',
+    )
+  }
 
   const headerVersion = getHeader(event, 'mcp-protocol-version')
   const era: Era = isModernRequest(headerVersion, parsed.params)

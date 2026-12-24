@@ -5,6 +5,9 @@ vi.mock('../../../src/services/database.service.js', () => ({
   },
 }))
 
+import { z } from 'zod'
+import { geoFields } from '../../../src/schema/table.schema'
+import { decodeInParam } from '../../../src/tools/resolve-geography-fips.tool'
 import {
   describe,
   it,
@@ -235,6 +238,65 @@ describe('ResolveGeographyFipsTool', () => {
         expect(text).toContain('name: Los Angeles')
         expect(text).toContain('for: place:44000')
         expect(text).toContain('in: state:06')
+      })
+
+      it('decodes URL-encoded for/in so fetch-aggregate-data accepts them', async () => {
+        // County subdivisions and ZCTAs are seeded with %20 in both strings.
+        mockDbService.query.mockResolvedValue({
+          rows: [
+            {
+              id: 1,
+              name: 'Anchorage municipality',
+              summary_level_name: 'County Subdivision',
+              latitude: 61.2,
+              longitude: -149.9,
+              for_param: 'county%20subdivision:03050',
+              in_param: 'state:02%20county:020',
+              weighted_score: 0.3,
+            },
+            {
+              id: 2,
+              name: 'ZCTA5 99501',
+              summary_level_name: 'ZIP Code Tabulation Area',
+              latitude: 61.2,
+              longitude: -149.9,
+              for_param: 'zip%20code%20tabulation%20area:99501',
+              in_param: null,
+              weighted_score: 0.4,
+            },
+          ],
+        })
+
+        const result = await tool.handler({ geography_name: 'Anchorage' })
+        const text = result.content[0].text as string
+        expect(text).toContain('for: county subdivision:03050')
+        expect(text).toContain('in: state:02+county:020')
+        expect(text).toContain('for: zip code tabulation area:99501')
+        expect(text).not.toContain('%20')
+
+        const records = (
+          result.structuredContent as {
+            records: { for: string; in: string | null }[]
+          }
+        ).records
+        expect(records[0]).toMatchObject({
+          for: 'county subdivision:03050',
+          in: 'state:02+county:020',
+        })
+        expect(records[1].in).toBeNull()
+        // The round trip is the point: both strings pass the fetch schema.
+        for (const r of records) {
+          expect(
+            z.object(geoFields).safeParse({ for: r.for, in: r.in ?? undefined })
+              .success,
+          ).toBe(true)
+        }
+      })
+
+      it('keeps a multi-word parent level intact when decoding in', () => {
+        expect(decodeInParam('state:02%20county%20subdivision:03050')).toBe(
+          'state:02+county subdivision:03050',
+        )
       })
 
       it('emits a ## Caveats TRUNCATED notice when matches exceed limit', async () => {

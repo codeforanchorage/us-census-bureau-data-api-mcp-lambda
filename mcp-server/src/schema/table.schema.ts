@@ -64,6 +64,8 @@ export const geoProperties = {
       'county:*',
       'tract:*',
       'place:12345',
+      'county subdivision:03050',
+      'metropolitan statistical area/micropolitan statistical area:11260',
     ],
   },
   in: {
@@ -81,8 +83,25 @@ export const geoProperties = {
 }
 
 //Fields
-const geographyPatternFor: RegExp = /^[a-zA-Z+\s]+:[*\d,]+$/
-const geographyPatternIn: RegExp = /^[a-zA-Z]+:[*\d,]+(?:\+[a-zA-Z]+:[*\d,]+)*$/
+// A geography level name as the Census API spells it: letters and spaces,
+// plus the "/" and "( )" that longer names carry ("school district
+// (unified)", "metropolitan statistical area/micropolitan statistical
+// area"). Codes are digits for most levels but alphanumeric for some
+// (Alaska state legislative districts such as 00A, school districts).
+const GEO_LEVEL = String.raw`[a-zA-Z][a-zA-Z /()\-]*`
+const GEO_CODES = String.raw`[*a-zA-Z0-9,]+`
+const GEO_MAX_LENGTH = 300
+// "+" inside a for= level name is tolerated for backward compatibility.
+const geographyPatternFor: RegExp = new RegExp(
+  String.raw`^[a-zA-Z][a-zA-Z /()+\-]*:${GEO_CODES}$`,
+)
+// Parent levels are joined with "+" (a space is accepted too, which is the
+// Census API's own separator).
+const geographyPatternIn: RegExp = new RegExp(
+  `^${GEO_LEVEL}:${GEO_CODES}(?:[+ ]${GEO_LEVEL}:${GEO_CODES})*$`,
+)
+const matchesGeography = (pattern: RegExp, val?: string) =>
+  !val || (val.length <= GEO_MAX_LENGTH && pattern.test(val))
 
 // Query parameters the tools set themselves. Letting predicates smuggle
 // these in would override the API key or bypass the for/ucgid validation.
@@ -142,17 +161,17 @@ export const geoFields = {
   for: z
     .string()
     .optional()
-    .refine((val) => !val || geographyPatternFor.test(val), {
+    .refine((val) => matchesGeography(geographyPatternFor, val), {
       message:
-        "Must be in format 'geography-level:value1,value2' or 'geography-level:*', e.g., 'state:01,02' or 'county:*'.",
+        "Must be in format 'geography-level:value1,value2' or 'geography-level:*', e.g., 'state:01,02', 'county:*' or 'school district (unified):00001'. Use a plain space in a level name, not %20.",
     })
     .describe("Geography-level restriction, e.g. 'state:01'"),
   in: z
     .string()
     .optional()
-    .refine((val) => !val || geographyPatternIn.test(val), {
+    .refine((val) => matchesGeography(geographyPatternIn, val), {
       message:
-        "Must be in format 'geography-level:value1' or 'geography-level:value1+geography-level:value2', e.g., 'state:01', 'state:01+county:001'.",
+        "Must be in format 'geography-level:value1' or 'geography-level:value1+geography-level:value2', e.g., 'state:01', 'state:01+county:001'. Join levels with +, not %20.",
     })
     .describe("Geography-level restriction, e.g. 'state:01'"),
   ucgid: z

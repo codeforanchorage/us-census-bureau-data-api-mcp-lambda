@@ -20,7 +20,7 @@ import { ToolCaveat, ToolResponse } from '../types/base.types.js'
 export const toolDescription = `Returns Census catalog entries -- dataset IDs, titles, and published vintages; never guess a dataset_id. Pass dataset (exact ID, e.g. "acs/acs5") to check one dataset's vintages, or query (words matched against ID and title, e.g. "acs5 profile") to search. With no arguments it returns the whole catalog (~250 datasets, about 37 KB) -- avoid that unless you need it. For orientation prefer the guided flow list-survey-programs -> list-survey-components.`
 
 // Module-level cache — persists across warm Lambda invocations so repeated
-// calls don't refetch Census's ~2MB data.json catalog every time. Holds the
+// calls don't refetch Census's ~5MB data.json catalog every time. Holds the
 // aggregated array (not just its JSON string) so cache hits can rebuild
 // both the text and the structuredContent channels.
 const CATALOG_TTL_MS = 60 * 60 * 1000

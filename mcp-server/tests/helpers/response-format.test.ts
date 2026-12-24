@@ -168,14 +168,27 @@ describe('formatAggregateResponse (Copilot/4o shape)', () => {
       expect(out).not.toMatch(/\(Reminder:/)
     })
 
-    it('emits the SUPPRESSED VALUES caveat when a sentinel is hit', () => {
+    it('does not raise the unavailable-values caveat for a controlled estimate', () => {
+      // A population total: real estimate, MOE -555555555 (controlled).
+      const out = formatText(
+        baseInput({
+          rows: [['Anchorage', '288976', '-555555555', '02']],
+        }),
+      )
+      expect(out).not.toContain('UNAVAILABLE VALUES')
+      expect(out).toContain('288,976')
+      expect(out).toContain('CONTROLLED')
+      expect(out).not.toMatch(/-555555555/)
+    })
+
+    it('emits the UNAVAILABLE VALUES caveat when a sentinel is hit', () => {
       const out = formatText(
         baseInput({
           rows: [['Suppressed Place', '-666666666', '-666666666', '02']],
         }),
       )
-      expect(out).toContain('**SUPPRESSED VALUES:**')
-      expect(out).toContain('NOT_APPLICABLE')
+      expect(out).toContain('**UNAVAILABLE VALUES:**')
+      expect(out).toContain('NOT_COMPUTABLE')
       // No trailing prose-reminder duplication.
       expect(out).not.toMatch(/\(Reminder:/)
       // Sentinel itself never leaks through.
@@ -222,9 +235,7 @@ describe('formatAggregateResponse (Copilot/4o shape)', () => {
     })
 
     it('honors a custom maxRecords', () => {
-      const out = formatText(
-        baseInput({ rows: manyRows(5), maxRecords: 3 }),
-      )
+      const out = formatText(baseInput({ rows: manyRows(5), maxRecords: 3 }))
       expect(out).toContain('Record 3:')
       expect(out).not.toContain('Record 4:')
       expect(out).toContain('**TRUNCATED:**')
@@ -281,16 +292,14 @@ describe('formatAggregateResponse (Copilot/4o shape)', () => {
       const rows = manyRows(21)
       rows[5] = ['Suppressed Place', '-666666666', '-666666666', '02']
       const out = formatText(baseInput({ rows }))
-      expect(out).toContain('Suppressed Place | NOT_APPLICABLE | 02')
+      expect(out).toContain('Suppressed Place | NOT_COMPUTABLE | 02')
       expect(out).not.toMatch(/-666666666/)
-      expect(out).toContain('**SUPPRESSED VALUES:**')
+      expect(out).toContain('**UNAVAILABLE VALUES:**')
     })
 
     it('aggregates LOW RELIABILITY into a single caveat with inline flags', () => {
       // est 1000, moe 600 -> CV = 600/1.645/1000 = 36%
-      const out = formatText(
-        baseInput({ rows: manyRows(25, '1000', '600') }),
-      )
+      const out = formatText(baseInput({ rows: manyRows(25, '1000', '600') }))
       expect(out).toContain('[LOW CV=36%]')
       expect(out).toContain('25 estimate value(s)')
       // One aggregated caveat, not one per row.
@@ -319,16 +328,28 @@ describe('formatAggregateResponse (Copilot/4o shape)', () => {
     })
 
     it('emits DATA FRESHNESS for stale vintages', () => {
-      const out = formatText(
-        baseInput({ year: 2018, currentYear: 2025 }),
-      )
+      const out = formatText(baseInput({ year: 2018, currentYear: 2025 }))
       expect(out).toContain('DATA FRESHNESS')
     })
 
-    it('does NOT emit DATA FRESHNESS for recent vintages', () => {
+    it('does NOT call the latest decennial census stale', () => {
+      // 2020 is the newest count until the 2030 census publishes.
       const out = formatText(
-        baseInput({ year: 2023, currentYear: 2025 }),
+        baseInput({ dataset: 'dec/dhc', year: 2020, currentYear: 2026 }),
       )
+      expect(out).not.toContain('DATA FRESHNESS')
+    })
+
+    it('emits DATA FRESHNESS for a superseded decennial census', () => {
+      const out = formatText(
+        baseInput({ dataset: 'dec/sf1', year: 2010, currentYear: 2026 }),
+      )
+      expect(out).toContain('DATA FRESHNESS')
+      expect(out).toContain('newer decennial census')
+    })
+
+    it('does NOT emit DATA FRESHNESS for recent vintages', () => {
+      const out = formatText(baseInput({ year: 2023, currentYear: 2025 }))
       expect(out).not.toContain('DATA FRESHNESS')
     })
 

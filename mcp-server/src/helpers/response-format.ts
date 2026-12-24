@@ -30,7 +30,12 @@ import {
   isStaleVintage,
   vintageBannerParts,
 } from './dataset-info.js'
-import { getSentinelInfo, isSentinel, decodeSentinel } from './sentinels.js'
+import {
+  getSentinelInfo,
+  isSentinel,
+  isUnavailableSentinel,
+  decodeSentinel,
+} from './sentinels.js'
 import { ToolCaveat } from '../types/base.types.js'
 import { VariablesIndex, labelForCell, prettyLabel } from './variables-cache.js'
 
@@ -100,7 +105,7 @@ const CAVEAT_LABELS: Record<string, string> = {
   TRUNCATED: 'TRUNCATED',
   LOW_RELIABILITY: 'LOW RELIABILITY',
   SINGLE_UNIT_CLAIM: 'SINGLE-UNIT CLAIM',
-  SUPPRESSED_VALUES: 'SUPPRESSED VALUES',
+  SUPPRESSED_VALUES: 'UNAVAILABLE VALUES',
   STALE_VINTAGE: 'DATA FRESHNESS',
   MOE_AUTO_PAIRED: 'MOE AUTO-PAIRED',
   PRODUCT_SELECTED: 'ACS PRODUCT',
@@ -174,11 +179,13 @@ export function formatAggregateResponse(
     })
   }
 
-  // Suppression sentinel caveat.
+  // Unavailable-value caveat. The code keeps its original name for
+  // consumers that match on it; a controlled-estimate marker (a real
+  // estimate with no sampling error) does not count toward it.
   if (decoded.sentinelHitCount > 0) {
     caveats.push({
       code: 'SUPPRESSED_VALUES',
-      message: `${decoded.sentinelHitCount} cell(s) were Census suppression sentinels, decoded inline (e.g. SUPPRESSED, NOT_APPLICABLE). Do not treat them as numbers.`,
+      message: `${decoded.sentinelHitCount} cell(s) hold a Census special value instead of a number, decoded inline (e.g. INSUFFICIENT_SAMPLE, NOT_COMPUTABLE). Report them as unavailable; do not treat them as numbers or as zero.`,
     })
   }
 
@@ -271,14 +278,21 @@ function stalenessMessage(
   year: number | string,
   currentYear: number,
 ): string | null {
-  if (!isStaleVintage(year, currentYear, 3)) return null
+  // The decennial census runs every ten years and its tables arrive a year
+  // or more after census day, so a count is only superseded once the next
+  // one has had time to publish. Everything else is on an annual cycle.
+  const decennial = classifyDataset(dataset).kind === 'decennial'
+  if (!isStaleVintage(year, currentYear, decennial ? 11 : 3)) return null
   const banner = vintageBannerParts(dataset, year)
   const window = banner.collectionWindow
     ? ` (collected ${banner.collectionWindow})`
     : ''
   return (
     `this is ${banner.label} ${banner.yearLabel}${window}. ` +
-    `A newer release is likely available -- check list-datasets unless you need this vintage.`
+    (decennial
+      ? `A newer decennial census is likely available`
+      : `A newer release is likely available`) +
+    ` -- check list-datasets unless you need this vintage.`
   )
 }
 
@@ -353,12 +367,13 @@ function decodeRows(opts: {
           reliabilityFlags,
           estimateCode: col,
         })
-        if (isSentinel(raw) || isSentinel(row[moeIdx])) sentinelHitCount++
+        if (isUnavailableSentinel(raw) || isUnavailableSentinel(row[moeIdx]))
+          sentinelHitCount++
         lines.push(`  ${rendered}`)
         continue
       }
 
-      if (isSentinel(raw)) sentinelHitCount++
+      if (isUnavailableSentinel(raw)) sentinelHitCount++
       lines.push(`  ${label}: ${decodeSentinel(raw)}`)
     }
 
@@ -412,7 +427,8 @@ function renderCompactTable(opts: {
 
       if (moeIndexByEstimate.has(i)) {
         const moeRaw = row[moeIndexByEstimate.get(i)!]
-        if (isSentinel(raw) || isSentinel(moeRaw)) sentinelHitCount++
+        if (isUnavailableSentinel(raw) || isUnavailableSentinel(moeRaw))
+          sentinelHitCount++
         cells.push(
           renderCompactEstimate(raw, moeRaw, cvFlagThreshold, () => {
             lowReliabilityCount++
@@ -423,7 +439,7 @@ function renderCompactTable(opts: {
 
       const sentinel = getSentinelInfo(raw)
       if (sentinel) {
-        sentinelHitCount++
+        if (!sentinel.informational) sentinelHitCount++
         cells.push(sentinel.short)
         continue
       }
