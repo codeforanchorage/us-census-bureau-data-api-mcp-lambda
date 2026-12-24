@@ -108,11 +108,11 @@ describe('fetch-aggregate-data structured output', () => {
     }[]
     const cell = records[0].cells.find((c) => c.variable === 'B25001_001E')!
     expect(cell.value).toBeNull()
-    expect(cell.annotation).toBe('NOT_APPLICABLE')
+    expect(cell.annotation).toBe('NOT_COMPUTABLE')
     expect(cell.moe).toBeNull()
-    expect(cell.moe_annotation).toBe('NO_MOE_DISPLAYED')
+    expect(cell.moe_annotation).toBe('NOT_APPLICABLE')
     // The text channel decodes the same sentinel -- both channels agree.
-    expect(text).toContain('NOT_APPLICABLE')
+    expect(text).toContain('NOT_COMPUTABLE')
     // The raw jam value appears nowhere as a bare number in the
     // structured channel.
     expect(JSON.stringify(structured.records)).not.toContain('-666666666')

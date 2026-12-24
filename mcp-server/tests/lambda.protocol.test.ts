@@ -147,3 +147,22 @@ describe('MCP-Protocol-Version header validation', () => {
     expect(response.statusCode).toBe(400)
   })
 })
+
+describe('request bodies that are not a JSON-RPC object', () => {
+  // null used to throw a TypeError out of the handler (a Lambda error and
+  // a 502 to the caller); every one of these must be an ordinary rejection.
+  it.each([
+    null,
+    5,
+    'x',
+    true,
+    [],
+    [{ jsonrpc: '2.0', id: 1, method: 'ping' }],
+  ])('answers %j with -32600 instead of throwing', async (body) => {
+    const res = await handler(postEvent(body))
+    expect(res.statusCode).toBe(200)
+    const parsed = JSON.parse(res.body)
+    expect(parsed.id).toBeNull()
+    expect(parsed.error.code).toBe(-32600)
+  })
+})

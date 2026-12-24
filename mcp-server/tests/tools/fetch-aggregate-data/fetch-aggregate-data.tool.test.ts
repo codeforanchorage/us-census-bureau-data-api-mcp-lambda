@@ -328,7 +328,7 @@ describe('FetchAggregateDataTool', () => {
 
       const response = await tool.toolHandler(args, process.env.CENSUS_API_KEY)
       const text = response.content[0].text as string
-      expect(text).toContain('NOT_APPLICABLE')
+      expect(text).toContain('NOT_COMPUTABLE')
       expect(text).not.toMatch(/-666666666/)
     })
 

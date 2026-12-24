@@ -151,6 +151,25 @@ export class ResolveGeographyFipsTool extends BaseTool<ResolveGeographyFipsArgs>
   }
 }
 
+// Some seeded rows carry URL-encoded query strings ("county%20subdivision:
+// 03050", "state:02%20county:020"). fetch-aggregate-data and get-indicator
+// take the plain form, so decode on the way out: a space inside a level
+// name, "+" between parent levels.
+export function decodeForParam(value: string): string {
+  return value.replace(/%20/gi, ' ')
+}
+
+export function decodeInParam(value: string): string {
+  // A piece that already holds its codes ("state:02") closes a level, so
+  // the next piece starts a new one; otherwise the space was inside a name.
+  const parts = value.split(/%20/i)
+  return parts.reduce(
+    (out, part, i) =>
+      i === 0 ? part : out + (parts[i - 1].includes(':') ? '+' : ' ') + part,
+    '',
+  )
+}
+
 // Render geographies as numbered Record blocks rather than a JSON dump so the
 // shape survives Copilot's renderer. The `for` and `in` query params are the
 // load-bearing fields downstream callers need, so they go first.
@@ -201,7 +220,12 @@ function formatGeographyResults(opts: {
   sections.push(queryLines.join('\n'))
 
   sections.push(`## Records`)
-  const records = opts.visible.map((row, i) => {
+  const visible = opts.visible.map((row) => ({
+    ...row,
+    for_param: decodeForParam(row.for_param),
+    in_param: row.in_param ? decodeInParam(row.in_param) : row.in_param,
+  }))
+  const records = visible.map((row, i) => {
     const lines: string[] = []
     lines.push(`Record ${i + 1}:`)
     lines.push(`  name: ${row.name}`)
@@ -229,7 +253,7 @@ function formatGeographyResults(opts: {
     },
     total_count: opts.totalMatches,
     shown_count: opts.visible.length,
-    records: opts.visible.map((row) => ({
+    records: visible.map((row) => ({
       name: row.name,
       summary_level: row.summary_level_name,
       for: row.for_param,

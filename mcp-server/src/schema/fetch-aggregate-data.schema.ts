@@ -171,7 +171,7 @@ export const FetchAggregateDataOutputSchema = {
                 annotation: {
                   type: ['string', 'null'],
                   description:
-                    'Sentinel code when the value is not a measurement (e.g. SUPPRESSED, NOT_APPLICABLE).',
+                    'Sentinel code when the value is not a measurement (e.g. INSUFFICIENT_SAMPLE, NOT_COMPUTABLE; CONTROLLED on a margin of error means the estimate has no sampling error).',
                 },
                 moe: {
                   type: ['number', 'null'],
