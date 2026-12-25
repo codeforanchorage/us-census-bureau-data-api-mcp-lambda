@@ -12,6 +12,7 @@ describe('DatabaseService', () => {
   let mockPool: {
     connect: Mock
     end: Mock
+    on: Mock
   }
   let mockClient: {
     query: Mock
@@ -38,6 +39,7 @@ describe('DatabaseService', () => {
     mockPool = {
       connect: vi.fn().mockResolvedValue(mockClient),
       end: vi.fn().mockResolvedValue(undefined),
+      on: vi.fn(),
     }
 
     // Setup persistent client mock
@@ -80,6 +82,24 @@ describe('DatabaseService', () => {
         // in Postgres before the Lambda is killed around it.
         statement_timeout: 20_000,
       })
+    })
+  })
+
+  describe('idle connection errors', () => {
+    it('listens for pool errors so a dropped idle connection cannot crash the process', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      DatabaseService.getInstance()
+
+      expect(mockPool.on).toHaveBeenCalledWith('error', expect.any(Function))
+      const listener = mockPool.on.mock.calls[0][1] as (err: Error) => void
+      expect(() =>
+        listener(new Error('Connection terminated unexpectedly')),
+      ).not.toThrow()
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Idle database connection error:',
+        'Connection terminated unexpectedly',
+      )
+      errorSpy.mockRestore()
     })
   })
 

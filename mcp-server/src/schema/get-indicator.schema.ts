@@ -6,7 +6,7 @@ import {
   FetchAggregateDataOutputSchema,
   PRODUCT_DESCRIPTION,
 } from './fetch-aggregate-data.schema.js'
-import { geoFields, geoProperties } from './table.schema.js'
+import { geoFields, geoProperties, vintageField } from './table.schema.js'
 
 const INDICATOR_LIST = INDICATOR_IDS.map(
   (id) => `${id} (${INDICATORS[id].unit})`,
@@ -38,7 +38,7 @@ export const GetIndicatorInputSchema = {
 
 export const GetIndicatorArgsSchema = z.object({
   indicator: z.enum(INDICATOR_IDS as [string, ...string[]]),
-  year: z.number().int().optional(),
+  year: vintageField.optional(),
   product: z.enum(['auto', '1-year', '5-year']).optional(),
   ...geoFields,
 })

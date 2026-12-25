@@ -23,9 +23,9 @@ export const baseProperties = {
 
 export const yearProperty = {
   year: {
-    type: 'number',
-    description: 'The year or vintage of the data.',
-    examples: [1987],
+    type: 'integer',
+    description: 'The year or vintage of the data, e.g. 2024.',
+    examples: [2024],
   },
 }
 
@@ -132,14 +132,34 @@ export const predicatesSchema = z
     }
   })
 
+// A dataset is a path of plain segments ("acs/acs5/subject"). It is placed
+// in the Census API URL, so anything else ("..", "?", "#", spaces) is refused.
+export const DATASET_PATTERN = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/
+export const datasetField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(
+    DATASET_PATTERN,
+    "Invalid dataset: use an identifier such as 'acs/acs5' or 'dec/dhc' (letters, digits, - and _ separated by /). Get one from list-datasets or list-survey-components.",
+  )
+
+// The first census was 1790; nothing is published for a future year.
+export const vintageField = z
+  .number()
+  .int('year must be a whole number, e.g. 2024.')
+  .min(1790, 'year must be 1790 or later.')
+  .max(2100, 'year is too far in the future.')
+
 export const baseFields = {
-  dataset: z.string(),
+  dataset: datasetField,
   descriptive: z.boolean().optional(),
   predicates: predicatesSchema.optional(),
 }
 
 export const yearField = {
-  year: z.number(),
+  year: vintageField,
 }
 
 export const getFields = {

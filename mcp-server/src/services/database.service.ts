@@ -83,6 +83,14 @@ export class DatabaseService {
     }
 
     this.pool = new Pool(poolConfig)
+    // An idle pooled connection can be dropped by RDS (restart, failover,
+    // network reset). pg reports that as an 'error' event on the pool; with
+    // no listener Node treats it as an unhandled error and the process
+    // exits. The pool has already discarded the dead client, so log and
+    // carry on -- the next query opens a fresh connection.
+    this.pool.on('error', (err) => {
+      console.error('Idle database connection error:', err.message)
+    })
   }
 
   // Get singleton instance

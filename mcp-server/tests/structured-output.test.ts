@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('pg', () => ({
   Pool: vi.fn().mockImplementation(function () {
-    return {}
+    return { on: vi.fn() }
   }),
   Client: vi.fn().mockImplementation(function () {
     return {}

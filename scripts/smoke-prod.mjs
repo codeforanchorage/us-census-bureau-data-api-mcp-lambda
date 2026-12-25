@@ -763,6 +763,73 @@ async function regressionChecks() {
   );
 }
 
+async function regressionChecks074() {
+  console.log("\n== 0.7.4 regressions ==");
+
+  const place = await callTool(70, "resolve-geography-fips", {
+    geography_name: "Anchorage",
+    summary_level: "Place",
+  });
+  const placeRecord = (place?.structuredContent?.records ?? [])[0];
+  check(
+    "resolve returns a numeric centroid",
+    typeof placeRecord?.latitude === "number" &&
+      typeof placeRecord?.longitude === "number" &&
+      /centroid: -?\d/.test(textOf(place)),
+    JSON.stringify(placeRecord ?? null),
+  );
+
+  const named = await callTool(71, "get-indicator", {
+    indicator: "median_household_income",
+    for: "county:020",
+    in: "state:02",
+  });
+  const namedRecord = (named?.structuredContent?.records ?? [])[0];
+  check(
+    "get-indicator names the place it reports on",
+    named?.isError !== true && /Anchorage/.test(namedRecord?.geography?.name ?? ""),
+    JSON.stringify(namedRecord?.geography ?? null),
+  );
+
+  const badDataset = await callTool(72, "fetch-aggregate-data", {
+    dataset: "acs/../acs5",
+    year: 2024,
+    get: { variables: ["B01003_001E"] },
+    for: "state:02",
+  });
+  check(
+    "a dataset with path traversal is rejected before any upstream call",
+    badDataset?.isError === true && /Invalid dataset/.test(textOf(badDataset)),
+    textOf(badDataset).slice(0, 160),
+  );
+
+  const badYear = await callTool(73, "fetch-aggregate-data", {
+    dataset: "acs/acs5",
+    year: 2024.5,
+    get: { variables: ["B01003_001E"] },
+    for: "state:02",
+  });
+  check(
+    "a fractional year is rejected",
+    badYear?.isError === true && /whole number/.test(textOf(badYear)),
+    textOf(badYear).slice(0, 160),
+  );
+
+  const future = await callTool(74, "fetch-aggregate-data", {
+    dataset: "acs/acs5",
+    product: "auto",
+    year: 2031,
+    get: { variables: ["B01003_001E"] },
+    for: "state:02",
+  });
+  check(
+    "product auto names the requested year when no vintage exists",
+    future?.isError === true &&
+      /No ACS data is published for year 2031/.test(textOf(future)),
+    textOf(future).slice(0, 160),
+  );
+}
+
 async function main() {
   console.log(`Census MCP smoke test against ${BASE_URL}`);
   await transportChecks();
@@ -772,6 +839,7 @@ async function main() {
   await promptsChecks();
   await structuredChecks();
   await regressionChecks();
+  await regressionChecks074();
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures > 0 ? 1 : 0);
 }
