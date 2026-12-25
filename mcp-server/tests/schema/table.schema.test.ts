@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { geoFields, predicatesSchema } from '../../src/schema/table.schema'
+import {
+  datasetField,
+  geoFields,
+  predicatesSchema,
+  vintageField,
+} from '../../src/schema/table.schema'
 
 describe('predicatesSchema', () => {
   it('accepts ordinary predicate keys', () => {
@@ -81,5 +86,44 @@ describe('geoFields for / in', () => {
     'state:02+county',
   ])('rejects in="%s"', (value) => {
     expect(ok({ in: value })).toBe(false)
+  })
+})
+
+describe('datasetField', () => {
+  it.each([
+    'acs/acs5',
+    'acs/acs5/subject',
+    'dec/dhc',
+    'dec/dhc-a',
+    'pep/charv',
+    'cbp',
+    'timeseries/eits/advm3',
+  ])('accepts %s', (dataset) => {
+    expect(datasetField.safeParse(dataset).success).toBe(true)
+  })
+
+  it.each([
+    '',
+    '../acs/acs5',
+    'acs/../../other',
+    'acs/acs5?get=NAME',
+    'acs/acs5#x',
+    'acs//acs5',
+    '/acs/acs5',
+    'acs/acs5/',
+    'acs acs5',
+    'acs%2Facs5',
+  ])('rejects "%s"', (dataset) => {
+    expect(datasetField.safeParse(dataset).success).toBe(false)
+  })
+})
+
+describe('vintageField', () => {
+  it.each([1790, 2010, 2024])('accepts %d', (year) => {
+    expect(vintageField.safeParse(year).success).toBe(true)
+  })
+
+  it.each([2024.5, 1500, 20240, -2024, Number.NaN])('rejects %d', (year) => {
+    expect(vintageField.safeParse(year).success).toBe(false)
   })
 })

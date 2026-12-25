@@ -63,7 +63,9 @@ export class GetIndicatorTool extends BaseTool<GetIndicatorArgs> {
     const id = args.indicator as IndicatorId
     const spec = INDICATORS[id]
     const geo = { for: args.for, in: args.in, ucgid: args.ucgid }
-    const get = { variables: [spec.variable] }
+    // NAME labels each record with its place; without it a multi-geography
+    // comparison shows only FIPS codes.
+    const get = { variables: ['NAME', spec.variable] }
 
     let response: ToolResponse
     if (spec.source.kind === 'decennial') {

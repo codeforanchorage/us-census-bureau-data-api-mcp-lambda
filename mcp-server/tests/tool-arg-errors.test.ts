@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 // constructors; mock the driver so createServer() is side-effect free.
 vi.mock('pg', () => ({
   Pool: vi.fn().mockImplementation(function () {
-    return {}
+    return { on: vi.fn() }
   }),
   Client: vi.fn().mockImplementation(function () {
     return {}

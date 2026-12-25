@@ -155,6 +155,15 @@ export class ResolveGeographyFipsTool extends BaseTool<ResolveGeographyFipsArgs>
 // 03050", "state:02%20county:020"). fetch-aggregate-data and get-indicator
 // take the plain form, so decode on the way out: a space inside a level
 // name, "+" between parent levels.
+// node-postgres returns NUMERIC columns as strings (to keep precision), so
+// the centroid arrives as "61.2181", not 61.2181. Accept both.
+export function toCoordinate(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string' || value.trim() === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
 export function decodeForParam(value: string): string {
   return value.replace(/%20/gi, ' ')
 }
@@ -232,8 +241,10 @@ function formatGeographyResults(opts: {
     lines.push(`  summary_level: ${row.summary_level_name}`)
     lines.push(`  for: ${row.for_param}`)
     if (row.in_param) lines.push(`  in: ${row.in_param}`)
-    if (typeof row.latitude === 'number' && typeof row.longitude === 'number') {
-      lines.push(`  centroid: ${row.latitude}, ${row.longitude}`)
+    const lat = toCoordinate(row.latitude)
+    const lon = toCoordinate(row.longitude)
+    if (lat !== null && lon !== null) {
+      lines.push(`  centroid: ${lat}, ${lon}`)
     }
     return lines.join('\n')
   })
@@ -258,8 +269,8 @@ function formatGeographyResults(opts: {
       summary_level: row.summary_level_name,
       for: row.for_param,
       in: row.in_param ?? null,
-      latitude: typeof row.latitude === 'number' ? row.latitude : null,
-      longitude: typeof row.longitude === 'number' ? row.longitude : null,
+      latitude: toCoordinate(row.latitude),
+      longitude: toCoordinate(row.longitude),
     })),
     caveats,
   }

@@ -240,6 +240,49 @@ describe('ResolveGeographyFipsTool', () => {
         expect(text).toContain('in: state:06')
       })
 
+      it('reports the centroid when the database returns NUMERIC as strings', async () => {
+        // node-postgres hands NUMERIC columns back as strings.
+        mockDbService.query.mockResolvedValue({
+          rows: [
+            {
+              id: 1,
+              name: 'Anchorage municipality, Alaska',
+              summary_level_name: 'Place',
+              latitude: '61.1743',
+              longitude: '-149.2843',
+              for_param: 'place:03000',
+              in_param: 'state:02',
+              weighted_score: 0.3,
+            },
+            {
+              id: 2,
+              name: 'Nowhere',
+              summary_level_name: 'Place',
+              latitude: null,
+              longitude: '',
+              for_param: 'place:99999',
+              in_param: 'state:02',
+              weighted_score: 0.4,
+            },
+          ],
+        })
+
+        const result = await tool.handler({ geography_name: 'Anchorage' })
+        const text = result.content[0].text as string
+        expect(text).toContain('centroid: 61.1743, -149.2843')
+        expect(text.match(/centroid:/g)).toHaveLength(1)
+        const records = (
+          result.structuredContent as {
+            records: { latitude: number | null; longitude: number | null }[]
+          }
+        ).records
+        expect(records[0]).toMatchObject({
+          latitude: 61.1743,
+          longitude: -149.2843,
+        })
+        expect(records[1]).toMatchObject({ latitude: null, longitude: null })
+      })
+
       it('decodes URL-encoded for/in so fetch-aggregate-data accepts them', async () => {
         // County subdivisions and ZCTAs are seeded with %20 in both strings.
         mockDbService.query.mockResolvedValue({

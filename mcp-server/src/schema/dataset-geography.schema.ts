@@ -1,10 +1,11 @@
 import { z } from 'zod'
 
+import { datasetField, vintageField } from './table.schema.js'
+
 export const FetchDatasetGeographyInputSchema = z.object({
-  dataset: z.string().describe("Dataset identifier (e.g., 'acs/acs1')"),
-  year: z
-    .number()
-    .describe('The year or vintage of the data, e.g. 1987')
+  dataset: datasetField.describe("Dataset identifier (e.g., 'acs/acs1')"),
+  year: vintageField
+    .describe('The year or vintage of the data, e.g. 2024')
     .optional(),
 })
 

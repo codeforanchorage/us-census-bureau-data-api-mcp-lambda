@@ -159,7 +159,10 @@ export class FetchAggregateDataTool extends BaseTool<TableArgs> {
     const reason: Partial<Record<QueryStatus, string>> = {
       no_data:
         'no ACS 1-year estimate is published for this geography -- 1-year covers only areas of 65,000+ people.',
-      not_found: `ACS 1-year ${args.year} is not published (there was no standard 1-year release for 2020).`,
+      not_found:
+        args.year === 2020
+          ? 'ACS 1-year 2020 is not published (there was no standard 1-year release for 2020).'
+          : `ACS 1-year ${args.year} is not published.`,
       bad_request:
         'the ACS 1-year API does not publish this geography (1-year covers only areas of 65,000+ people).',
     }
@@ -190,14 +193,24 @@ export class FetchAggregateDataTool extends BaseTool<TableArgs> {
     if (same.status !== 'not_found') return same.response
 
     const previous = args.year - 1
-    return (
-      await this.runQuery({ ...args, dataset, year: previous }, apiKey, [
+    const fallback = await this.runQuery(
+      { ...args, dataset, year: previous },
+      apiKey,
+      [
         caveatFor(
           previous,
           ` ACS 5-year ${args.year} is not published yet, so the latest 5-year vintage is used.`,
         ),
-      ])
-    ).response
+      ],
+    )
+    if (fallback.status !== 'not_found') return fallback.response
+    // Neither vintage exists: name the year that was asked for, not the
+    // fallback year the caller never mentioned.
+    return this.createErrorResponse(
+      `No ACS data is published for year ${args.year}: neither ${dataset} ${args.year} nor ` +
+        `${dataset} ${previous} exists. Call list-datasets(dataset="${dataset}") to see which ` +
+        `vintages are published, then retry with one of them.`,
+    )
   }
 
   private fail(status: QueryStatus, message: string): QueryOutcome {

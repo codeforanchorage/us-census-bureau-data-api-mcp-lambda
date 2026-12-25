@@ -163,10 +163,23 @@ function route(variable: string, defaultLabel: string, r: Routes = {}) {
     const moe = variable.slice(0, -1) + 'M'
     return Promise.resolve(
       new Response(
-        JSON.stringify([
-          [variable, moe, 'state', 'county'],
-          ['101717', '6030', '02', '020'],
-        ]),
+        JSON.stringify(
+          new URL(url).searchParams.get('get')!.split(',').includes('NAME')
+            ? [
+                ['NAME', variable, moe, 'state', 'county'],
+                [
+                  'Anchorage Municipality, Alaska',
+                  '101717',
+                  '6030',
+                  '02',
+                  '020',
+                ],
+              ]
+            : [
+                [variable, moe, 'state', 'county'],
+                ['101717', '6030', '02', '020'],
+              ],
+        ),
         { status: 200 },
       ),
     )
@@ -183,7 +196,10 @@ type IndicatorSC = {
   indicator: { id: string; unit: string; variable: string }
   source: { dataset: string }
   query: { product: string | null }
-  records: { cells: Record<string, unknown>[] }[]
+  records: {
+    geography: { name: string | null }
+    cells: Record<string, unknown>[]
+  }[]
   caveats: { code: string }[]
 }
 
@@ -222,8 +238,12 @@ describe('GetIndicatorTool', () => {
     expect(sc.source.dataset).toBe('acs/acs1')
     expect(sc.query.product).toBe('auto')
     expect(sc.records[0].cells[0]).toMatchObject({ value: 101717, moe: 6030 })
+    // The place name comes back with the value, not just its FIPS codes.
+    expect(sc.records[0].geography.name).toBe('Anchorage Municipality, Alaska')
+    expect(sc.records[0].cells).toHaveLength(1)
     expect(validate(sc)).toBe(true)
     const text = (r.content[0] as { text: string }).text
+    expect(text).toContain('Anchorage Municipality, Alaska')
     expect(text.indexOf('## Caveats')).toBeLessThan(
       text.indexOf('## Indicator'),
     )

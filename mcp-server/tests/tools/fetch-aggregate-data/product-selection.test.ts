@@ -196,6 +196,23 @@ describe('fetch-aggregate-data product selection', () => {
       )
     })
 
+    it('names the requested year when no ACS vintage exists for it', async () => {
+      route({
+        '2031/acs/acs1': 404,
+        '2031/acs/acs5': 404,
+        '2030/acs/acs5': 404,
+      })
+      const r = await tool.toolHandler(
+        { ...base, year: 2031, dataset: 'acs/acs1', product: 'auto' },
+        'k',
+      )
+      expect(r.isError).toBe(true)
+      const text = (r.content[0] as { text: string }).text
+      expect(text).toContain('No ACS data is published for year 2031')
+      expect(text).toContain('list-datasets')
+      expect(text).not.toContain('2020')
+    })
+
     it('does not mask a genuine upstream failure with a fallback', async () => {
       route({ '2024/acs/acs1': 503 })
       const r = await tool.toolHandler(

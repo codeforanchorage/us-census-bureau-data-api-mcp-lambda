@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { datasetField, vintageField } from './table.schema.js'
+
 const DATASET_HINT =
   "Dataset identifier, e.g. 'acs/acs5' or 'dec/dhc' (an api_endpoint from list-survey-components, or a dataset from list-datasets)."
 const YEAR_HINT = 'Vintage year of the dataset, e.g. 2023.'
@@ -10,8 +12,8 @@ const LABEL_FILTER_HINT =
 const LIMIT_HINT = 'Maximum variables to return (default 100, max 500).'
 
 export const ListTableVariablesInputSchema = z.object({
-  dataset: z.string().trim().min(1).describe(DATASET_HINT),
-  year: z.number().int().describe(YEAR_HINT),
+  dataset: datasetField.describe(DATASET_HINT),
+  year: vintageField.describe(YEAR_HINT),
   table_id: z.string().trim().min(1).describe(TABLE_ID_HINT),
   label_filter: z.string().trim().min(1).optional().describe(LABEL_FILTER_HINT),
   limit: z.number().int().min(1).max(500).optional().describe(LIMIT_HINT),

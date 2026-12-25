@@ -10,7 +10,7 @@ import { DatabaseService } from '../../src/services/database.service'
 
 describe('database error hygiene', () => {
   let mockClient: { query: Mock; release: Mock }
-  let mockPool: { connect: Mock; end: Mock }
+  let mockPool: { connect: Mock; end: Mock; on: Mock }
   let errorSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
@@ -22,6 +22,7 @@ describe('database error hygiene', () => {
     mockPool = {
       connect: vi.fn().mockResolvedValue(mockClient),
       end: vi.fn(),
+      on: vi.fn(),
     }
     // A `function`, not an arrow: Vitest 4 mocks must be constructible
     // because DatabaseService calls `new Pool(...)`.
