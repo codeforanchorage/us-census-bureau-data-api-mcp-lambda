@@ -792,13 +792,14 @@ async function regressionChecks074() {
   );
 
   const badDataset = await callTool(72, "fetch-aggregate-data", {
-    dataset: "acs/../acs5",
+    // Not "../": the WAF blocks that with a 403 before the server sees it.
+    dataset: "acs/acs5?get=NAME",
     year: 2024,
     get: { variables: ["B01003_001E"] },
     for: "state:02",
   });
   check(
-    "a dataset with path traversal is rejected before any upstream call",
+    "a dataset that would alter the upstream URL is rejected",
     badDataset?.isError === true && /Invalid dataset/.test(textOf(badDataset)),
     textOf(badDataset).slice(0, 160),
   );
